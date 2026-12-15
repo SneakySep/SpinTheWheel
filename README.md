@@ -87,7 +87,7 @@ Never commit real values. `.env` and `.env.local` are gitignored; only `.env.exa
 
 1. Push this repository to GitHub.
 2. In Vercel, choose **Add New → Project** and import the repo.
-3. Framework preset: **Other**. Leave the build command and output directory defaults — `vercel.json` sets `outputDirectory` to `public`.
+3. Framework preset: **Other**. Vercel runs `node scripts/build.mjs`, which copies `public/` to `dist/`; `vercel.json` sets `dist` as the output directory.
 4. Add the environment variables above.
 5. Deploy.
 6. Set `APP_URL` to the assigned `*.vercel.app` domain (or your custom domain) and redeploy. This value drives the join link and QR code.
@@ -190,6 +190,7 @@ lib/store.mjs            state defaults, normalization, wishlists
 lib/store-supabase.mjs   PostgREST adapter and compare-and-swap commit
 public/                  guest, admin and stage static site
 scripts/check.mjs        syntax checks
+scripts/build.mjs        copies public/ to dist/ for Vercel
 vercel.json              static output, clean URLs, headers, function config
 .env.example             required environment variables
 ```
