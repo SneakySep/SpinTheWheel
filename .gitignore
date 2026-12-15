@@ -1,0 +1,13 @@
+.env
+.env.local
+.env.*.local
+!.env.example
+
+.vercel/
+node_modules/
+*.log
+.DS_Store
+
+data.json
+data.backup.json
+data.json.tmp

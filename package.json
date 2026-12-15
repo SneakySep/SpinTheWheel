@@ -1,0 +1,13 @@
+{
+  "name": "christmas-spin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Serverless Secret Santa wheel on Vercel and Supabase",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vercel dev",
+    "check": "node scripts/check.mjs"
+  }
+}
