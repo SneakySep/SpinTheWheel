@@ -183,7 +183,8 @@ The live party is one JSONB row in `public.party_state` (default id `default`). 
 ## Project structure
 
 ```
-api/[...path].mjs        Vercel catch-all API function
+api/index.mjs           single Vercel Function entry point
+lib/vercel-handler.mjs   request queue, compare-and-swap commit, response capture
 lib/app.mjs              API routes and game logic
 lib/draw.mjs             hidden no-self derangement
 lib/store.mjs            state defaults, normalization, wishlists
