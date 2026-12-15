@@ -323,7 +323,9 @@ function render() {
     ? `Limit is ${state.settings.maxGuests}`
     : state.settings.checkInOpen
       ? "Waiting for requests"
-      : "Add guests to begin";
+      : state.settings.selfRegistration
+        ? "Open check-in to begin"
+        : "Add guests to begin";
   els.statCheckedIn.textContent = state.stats.checkedIn;
   els.statPlayed.textContent = played;
   els.statPlayedHint.textContent = `${played} of ${total} guests`;
@@ -395,7 +397,9 @@ function render() {
     ? "Guests can validate their names and start their turn."
     : state.stats.checkedIn
       ? "Locked. Returning guests can still finish on the shared tablet."
-      : "Locked. Nobody can check in yet.";
+      : state.settings.selfRegistration
+        ? "Locked. Open it to accept join requests."
+        : "Locked. Nobody can check in yet.";
 
   els.wheelToggle.textContent = state.settings.wheelLocked ? "Unlock wheel" : "Lock wheel";
   els.wheelHint.textContent = state.settings.wheelLocked
