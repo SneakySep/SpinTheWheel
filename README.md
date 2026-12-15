@@ -72,7 +72,7 @@ Set these in **Vercel → Project → Settings → Environment Variables** (Prod
 | `SUPABASE_SERVICE_ROLE_KEY` | The Supabase secret key |
 | `ADMIN_PASSWORD` | A long, strong host password |
 | `SESSION_SECRET` | A long random string used to sign cookies |
-| `APP_URL` | Your deployed URL, e.g. `https://christmas-spin.vercel.app` |
+| `APP_URL` | Optional public URL override; otherwise derived from the request host |
 | `PARTY_ID` | Optional; defaults to `default` |
 
 Generate a session secret:
@@ -90,7 +90,7 @@ Never commit real values. `.env` and `.env.local` are gitignored; only `.env.exa
 3. Framework preset: **Other**. Vercel runs `node scripts/build.mjs`, which copies `public/` to `dist/`; `vercel.json` sets `dist` as the output directory.
 4. Add the environment variables above.
 5. Deploy.
-6. Set `APP_URL` to the assigned `*.vercel.app` domain (or your custom domain) and redeploy. This value drives the join link and QR code.
+6. Optionally set `APP_URL` to the assigned `*.vercel.app` domain or a custom domain; without it, the join link and QR code use the request host automatically. Redeploy after changing it.
 7. Open `/admin`, sign in with `ADMIN_PASSWORD`, add guests, and open check-in.
 
 `vercel.json` also enables clean URLs (`/admin`, `/stage`), function duration, security headers, and static asset caching.
@@ -200,7 +200,7 @@ vercel.json              static output, clean URLs, headers, function config
 
 - **500 with “environment variable required”** — add the missing variable in Vercel and redeploy.
 - **`/admin` 404** — `cleanUrls` requires `public/admin.html`; verify the file moved with the rest of the site.
-- **QR points to localhost** — set `APP_URL` to the deployed domain and redeploy.
+- **QR points to localhost** — only happens if `APP_URL` is explicitly set to localhost; clear it or set it to the deployed domain.
 - **“Party database is unreachable”** — check the Supabase URL/key and whether the project is paused.
 - **Stage updates lag** — expected; the stage polls every ~2.5 seconds.
 - **Admin session drops after a deploy** — `SESSION_SECRET` changed or is missing; keep it stable.
