@@ -15,6 +15,9 @@ const els = {
   stagePlayed: $("stagePlayed"),
   stageSealed: $("stageSealed"),
   stageGuests: $("stageGuests"),
+  stageGroupAdult: $("stageGroupAdult"),
+  stageGroupKid: $("stageGroupKid"),
+  stageMerge: $("stageMerge"),
   stageProgressFill: $("stageProgressFill"),
   stageProgressLabel: $("stageProgressLabel"),
   stageWheelFrame: $("stageWheelFrame"),
@@ -97,6 +100,18 @@ function formatTime(value) {
 
 function plural(count, singular, pluralForm = `${singular}s`) {
   return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+function groupLabel(group) {
+  return group === "kid" ? "Kids" : "Adults";
+}
+
+function groupBadge(group, className = "group-badge") {
+  return node(
+    "span",
+    `${className}${group === "kid" ? " group-badge--kid" : ""}`,
+    groupLabel(group)
+  );
 }
 
 function prefersReducedMotion() {
@@ -285,6 +300,26 @@ function renderChrome(state) {
   els.stagePlayed.textContent = played;
   els.stageSealed.textContent = remaining;
   els.stageGuests.textContent = total;
+
+  const groups = state.groups || {
+    adult: { total: 0, played: 0, remaining: 0 },
+    kid: { total: 0, played: 0, remaining: 0 },
+  };
+  const adult = groups.adult || { total: 0, played: 0, remaining: 0 };
+  const kid = groups.kid || { total: 0, played: 0, remaining: 0 };
+  els.stageGroupAdult.replaceChildren(
+    node("strong", "", String(adult.total)),
+    document.createTextNode(" Adults")
+  );
+  els.stageGroupKid.replaceChildren(
+    node("strong", "", String(kid.total)),
+    document.createTextNode(" Kids")
+  );
+  els.stageGroupAdult.title = `${adult.played} drawn · ${adult.remaining} sealed`;
+  els.stageGroupKid.title = `${kid.played} drawn · ${kid.remaining} sealed`;
+  els.stageMerge.textContent = state.merge?.message || "";
+  els.stageMerge.hidden = !state.merge;
+
   els.stageProgressFill.style.width = `${percent}%`;
 
   if (!total) {
@@ -331,10 +366,13 @@ function renderResult(state) {
 
   if (state.stageReveal && latest.spinnerName && latest.recipientName) {
     const match = node("div", "stage-result__match");
-    match.append(node("p", "stage-result__giver", `${latest.spinnerName} gives to`));
+    const giver = node("p", "stage-result__giver", `${latest.spinnerName} gives to`);
+    giver.append(groupBadge(latest.spinnerGroup, "group-badge stage-result__badge"));
+    match.append(giver);
     const name = node("strong", "stage-result__name", latest.recipientName);
     setNameSize(name, latest.recipientName);
     match.append(name);
+    match.append(groupBadge(latest.recipientGroup, "group-badge stage-result__badge"));
     match.append(
       node(
         "span",
@@ -368,7 +406,9 @@ function renderResult(state) {
     node(
       "span",
       "stage-result__meta",
-      `${state.playedCount} of ${plural(state.totalGuests, "guest")} drawn · ${formatTime(latest.at)}`
+      `${state.playedCount} of ${plural(state.totalGuests, "guest")} drawn · ${
+        latest.spinnerGroup ? `${groupLabel(latest.spinnerGroup)} draw · ` : ""
+      }${formatTime(latest.at)}`
     )
   );
   body.append(sealed);

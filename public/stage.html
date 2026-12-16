@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#06140f">
   <meta name="robots" content="noindex, nofollow">
   <title>Stage · The Christmas Spin</title>
@@ -78,10 +78,16 @@
           </div>
         </div>
 
+        <div class="stage-groups" id="stageGroups" aria-label="Guest groups">
+          <span class="stage-group" id="stageGroupAdult"><strong>0</strong> Adults</span>
+          <span class="stage-group stage-group--kid" id="stageGroupKid"><strong>0</strong> Kids</span>
+        </div>
+
         <div class="stage-progress" aria-hidden="true">
           <span class="stage-progress__fill" id="stageProgressFill"></span>
         </div>
         <p class="stage-progress__label" id="stageProgressLabel">Waiting for the guest list.</p>
+        <p class="stage-merge" id="stageMerge" role="status" hidden></p>
       </section>
 
       <section class="stage-wheel-wrap" aria-label="The Christmas wheel">

@@ -20,6 +20,8 @@ const els = {
   syncChip: $("syncChip"),
   joinCodeButton: $("joinCodeButton"),
   adminToast: $("adminToast"),
+  groupMergeBanner: $("groupMergeBanner"),
+  groupMergeText: $("groupMergeText"),
   setupBanner: $("setupBanner"),
   setupTitle: $("setupTitle"),
   setupCopy: $("setupCopy"),
@@ -45,17 +47,23 @@ const els = {
   progressMeta: $("progressMeta"),
   progressFill: $("progressFill"),
   progressCopy: $("progressCopy"),
+  groupBalance: $("groupBalance"),
   overviewDraws: $("overviewDraws"),
   pendingCount: $("pendingCount"),
   overviewPending: $("overviewPending"),
   guestsRefreshButton: $("guestsRefreshButton"),
   addGuestForm: $("addGuestForm"),
+  addGuestGroupPicker: $("addGuestGroupPicker"),
   guestNamesInput: $("guestNamesInput"),
   guestLimitHint: $("guestLimitHint"),
   addGuestButton: $("addGuestButton"),
   addGuestStatus: $("addGuestStatus"),
   pendingListCount: $("pendingListCount"),
   pendingList: $("pendingList"),
+  guestFilters: $("guestFilters"),
+  filterCountAll: $("filterCountAll"),
+  filterCountAdult: $("filterCountAdult"),
+  filterCountKid: $("filterCountKid"),
   guestSearch: $("guestSearch"),
   guestList: $("guestList"),
   testDrawButton: $("testDrawButton"),
@@ -82,6 +90,7 @@ const els = {
   renameDialog: $("renameDialog"),
   renameForm: $("renameForm"),
   renameInput: $("renameInput"),
+  renameGroupPicker: $("renameGroupPicker"),
   renameWishlistInput: $("renameWishlistInput"),
   renameWishlistCount: $("renameWishlistCount"),
   renameCancelButton: $("renameCancelButton"),
@@ -110,6 +119,7 @@ const app = {
   view: "overview",
   loggedIn: false,
   search: "",
+  groupFilter: "all",
   loginBusy: false,
   idleTimer: 0,
   idleAt: 0,
@@ -196,6 +206,30 @@ function formatDate(value) {
 
 function plural(count, singular, pluralForm = `${singular}s`) {
   return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+function groupLabel(group) {
+  return group === "kid" ? "Kids" : "Adults";
+}
+
+function groupBadge(group) {
+  return node(
+    "span",
+    `group-badge${group === "kid" ? " group-badge--kid" : ""}`,
+    groupLabel(group)
+  );
+}
+
+function groupFromPicker(picker) {
+  const checked = picker?.querySelector('input[name]:checked');
+  return checked?.value === "kid" ? "kid" : "adult";
+}
+
+function setPickerGroup(picker, group) {
+  if (!picker) return;
+  const value = group === "kid" ? "kid" : "adult";
+  const input = picker.querySelector(`input[value="${value}"]`);
+  if (input) input.checked = true;
 }
 
 function setInlineStatus(element, message, tone = "") {
@@ -414,6 +448,7 @@ function render() {
   }
 
   renderGuestList(state);
+  renderGroups(state);
   renderPending(state);
   renderDraws(state);
   renderHistory(state);
@@ -454,9 +489,12 @@ function guestStatusParts(guest) {
 
 function renderGuestList(state) {
   const query = app.search.trim().toLocaleLowerCase();
-  const guests = query
-    ? state.guests.filter((guest) => guest.name.toLocaleLowerCase().includes(query))
-    : state.guests;
+  const groupFilter = app.groupFilter === "kid" ? "kid" : app.groupFilter === "adult" ? "adult" : "all";
+  const guests = state.guests.filter(
+    (guest) =>
+      (groupFilter === "all" || guest.group === groupFilter) &&
+      (!query || guest.name.toLocaleLowerCase().includes(query))
+  );
 
   els.guestList.replaceChildren();
 
@@ -467,18 +505,27 @@ function renderGuestList(state) {
     return;
   }
   if (!guests.length) {
-    els.guestList.append(emptyState("No matches", `No one on the list matches “${app.search.trim()}”.`));
+    els.guestList.append(
+      emptyState(
+        "No matches",
+        query
+          ? `No one on the list matches “${app.search.trim()}”.`
+          : `There are no ${groupLabel(groupFilter).toLowerCase()} on the list yet.`
+      )
+    );
     return;
   }
 
-  for (const [index, guest] of guests.entries()) {
+  for (const guest of guests) {
     const row = node("div", "guest-row");
     row.dataset.guestId = guest.id;
 
     row.append(node("span", "guest-row__number", String(state.guests.indexOf(guest) + 1).padStart(2, "0")));
 
     const identity = node("div", "guest-row__identity");
-    identity.append(node("strong", "", guest.name));
+    const nameLine = node("div", "guest-row__name");
+    nameLine.append(node("strong", "", guest.name), groupBadge(guest.group));
+    identity.append(nameLine);
     const added = guest.addedAt ? `Added ${formatDate(guest.addedAt)}` : "";
     const seen = guest.lastSeenAt ? `last seen ${formatTime(guest.lastSeenAt)}` : "";
     identity.append(node("small", "", [added, seen].filter(Boolean).join(" · ")));
@@ -530,10 +577,47 @@ function renderGuestList(state) {
   }
 }
 
+function renderGroups(state) {
+  const groups = state.groups || {
+    adult: { total: 0, played: 0, remaining: 0 },
+    kid: { total: 0, played: 0, remaining: 0 },
+  };
+
+  els.groupMergeBanner.hidden = !state.merge;
+  els.groupMergeText.textContent = state.merge?.message || "";
+
+  els.groupBalance.replaceChildren();
+  for (const key of ["adult", "kid"]) {
+    const entry = groups[key] || { total: 0, played: 0, remaining: 0 };
+    const card = node("div", `group-balance__item${key === "kid" ? " is-kid" : ""}`);
+    card.append(node("strong", "", groupLabel(key)));
+    card.append(node("span", "group-balance__count", String(entry.total)));
+    card.append(
+      node("small", "", `${entry.played} drawn · ${entry.remaining} sealed`)
+    );
+    els.groupBalance.append(card);
+  }
+  if (state.merge) {
+    els.groupBalance.append(node("div", "group-balance__item is-merged", "Combined draw"));
+  }
+
+  els.filterCountAll.textContent = state.guests.length;
+  els.filterCountAdult.textContent = groups.adult?.total || 0;
+  els.filterCountKid.textContent = groups.kid?.total || 0;
+
+  for (const chip of els.guestFilters.querySelectorAll("[data-group-filter]")) {
+    const active = chip.dataset.groupFilter === app.groupFilter;
+    chip.classList.toggle("is-active", active);
+    chip.setAttribute("aria-pressed", String(active));
+  }
+}
+
 function pendingRow(request) {
   const row = node("div", "pending-row");
   const details = node("div", "pending-row__details");
-  details.append(node("strong", "", request.name));
+  const nameLine = node("div", "pending-row__name");
+  nameLine.append(node("strong", "", request.name), groupBadge(request.group));
+  details.append(nameLine);
   details.append(node("small", "", request.requestedAt ? `Requested ${formatTime(request.requestedAt)}` : "Waiting"));
   if (request.wishlist) {
     const wishlist = node("p", "pending-row__wishlist");
@@ -592,9 +676,14 @@ function drawRow(draw, index) {
   row.append(node("span", "draw-row__number", String(index + 1).padStart(2, "0")));
 
   const pair = node("div", "draw-row__pair");
-  pair.append(node("strong", "", draw.spinnerName));
+  const giver = node("span", "draw-row__person");
+  giver.append(node("strong", "", draw.spinnerName), groupBadge(draw.spinnerGroup));
+  pair.append(giver);
   pair.append(node("span", "draw-row__arrow", "gives to"));
-  pair.append(node("strong", "draw-row__recipient", draw.recipientName));
+  const recipient = node("span", "draw-row__person");
+  recipient.append(node("strong", "draw-row__recipient", draw.recipientName));
+  recipient.append(groupBadge(draw.recipientGroup));
+  pair.append(recipient);
   row.append(pair);
 
   const meta = node("div", "draw-row__meta");
@@ -990,7 +1079,7 @@ async function handleAddGuests(event) {
   try {
     const data = await api("/api/admin/guests", {
       method: "POST",
-      body: JSON.stringify({ names }),
+      body: JSON.stringify({ names, group: groupFromPicker(els.addGuestGroupPicker) }),
     });
     applyMutationState(data);
 
@@ -1081,7 +1170,11 @@ async function renameGuest(event) {
   try {
     const data = await api(`/api/admin/guests/${encodeURIComponent(app.renameId)}`, {
       method: "PATCH",
-      body: JSON.stringify({ name, wishlist: els.renameWishlistInput.value }),
+      body: JSON.stringify({
+        name,
+        group: groupFromPicker(els.renameGroupPicker),
+        wishlist: els.renameWishlistInput.value,
+      }),
     });
     applyMutationState(data);
     els.renameDialog.close();
@@ -1097,6 +1190,7 @@ async function renameGuest(event) {
 function openRename(guest) {
   app.renameId = guest.id;
   els.renameInput.value = guest.name;
+  setPickerGroup(els.renameGroupPicker, guest.group);
   els.renameWishlistInput.value = guest.wishlist || "";
   els.renameWishlistCount.textContent = `${els.renameWishlistInput.value.length} / 500`;
   setInlineStatus(els.renameStatus, "");
@@ -1407,6 +1501,13 @@ function bindEvents() {
   els.pendingList.addEventListener("click", handlePendingClick);
   els.guestSearch.addEventListener("input", () => {
     app.search = els.guestSearch.value;
+    if (app.state) renderGuestList(app.state);
+  });
+  els.guestFilters.addEventListener("click", (event) => {
+    const chip = event.target instanceof Element ? event.target.closest("[data-group-filter]") : null;
+    if (!chip) return;
+    app.groupFilter = chip.dataset.groupFilter;
+    if (app.state) renderGroups(app.state);
     if (app.state) renderGuestList(app.state);
   });
   els.testDrawButton.addEventListener("click", () => {

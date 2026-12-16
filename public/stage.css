@@ -17,6 +17,10 @@
   flex-direction: column;
   min-height: 100vh;
   min-height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
 }
 
 .stage-confetti {
@@ -294,6 +298,57 @@
   line-height: 1.5;
 }
 
+.stage-groups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.stage-group {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 6px 11px;
+  color: var(--muted);
+  font-size: 0.64rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(245, 234, 213, 0.04);
+  border: 1px solid rgba(245, 234, 213, 0.11);
+  border-radius: 999px;
+}
+
+.stage-group strong {
+  color: var(--gold-light);
+  font-family: var(--serif);
+  font-size: 0.95rem;
+  font-weight: 620;
+  letter-spacing: 0;
+}
+
+.stage-group--kid strong {
+  color: #f0a9a2;
+}
+
+.stage-merge {
+  max-width: 380px;
+  margin-top: 12px;
+  padding: 9px 12px;
+  color: var(--gold-light);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  background: rgba(215, 166, 78, 0.08);
+  border: 1px solid rgba(215, 166, 78, 0.26);
+  border-radius: 8px;
+}
+
+.stage-merge[hidden] {
+  display: none;
+}
+
 /* ---------------------------------- Wheel -------------------------------- */
 
 .stage-wheel-wrap {
@@ -470,6 +525,15 @@
   color: var(--muted-dark);
   font-size: 0.8rem;
   line-height: 1.4;
+}
+
+.stage-result__giver .group-badge {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.stage-result__match > .group-badge {
+  margin-top: 8px;
 }
 
 .stage-result__giver strong {
@@ -1255,5 +1319,44 @@
 
   .stage-progress__fill {
     transition: none;
+  }
+}
+
+/* Compact group summary on small screens */
+@media (max-width: 640px) {
+  .stage-groups {
+    margin-top: 12px;
+  }
+
+  .stage-group {
+    padding: 5px 9px;
+    font-size: 0.57rem;
+  }
+
+  .stage-group strong {
+    font-size: 0.84rem;
+  }
+
+  .stage-merge {
+    margin-top: 10px;
+    padding: 7px 10px;
+    font-size: 0.62rem;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) and (max-width: 1180px) {
+  .stage-groups {
+    margin-top: 8px;
+  }
+
+  .stage-group {
+    padding: 4px 8px;
+    font-size: 0.54rem;
+  }
+
+  .stage-merge {
+    margin-top: 8px;
+    padding: 6px 9px;
+    font-size: 0.58rem;
   }
 }

@@ -8,6 +8,7 @@ const els = {
   welcomeText: document.getElementById("welcomeText"),
   checkinView: document.getElementById("checkinView"),
   checkinForm: document.getElementById("checkinForm"),
+  checkinGroupPicker: document.getElementById("checkinGroupPicker"),
   guestNameInput: document.getElementById("guestNameInput"),
   checkinButton: document.getElementById("checkinButton"),
   checkinStatus: document.getElementById("checkinStatus"),
@@ -16,6 +17,7 @@ const els = {
   checkinNote: document.getElementById("checkinNote"),
   playView: document.getElementById("playView"),
   guestNameLabel: document.getElementById("guestNameLabel"),
+  guestGroupBadge: document.getElementById("guestGroupBadge"),
   switchGuestButton: document.getElementById("switchGuestButton"),
   wishlistButton: document.getElementById("wishlistButton"),
   wheelFrame: document.getElementById("wheelFrame"),
@@ -26,6 +28,7 @@ const els = {
   spinLabel: document.getElementById("spinLabel"),
   pointer: document.querySelector(".pointer"),
   wheelCaption: document.getElementById("wheelCaption"),
+  mergeNotice: document.getElementById("mergeNotice"),
   doneView: document.getElementById("doneView"),
   doneName: document.getElementById("doneName"),
   doneMeta: document.getElementById("doneMeta"),
@@ -48,6 +51,7 @@ const els = {
   joinDialog: document.getElementById("joinDialog"),
   joinForm: document.getElementById("joinForm"),
   joinCloseButton: document.getElementById("joinCloseButton"),
+  joinGroupPicker: document.getElementById("joinGroupPicker"),
   joinNameInput: document.getElementById("joinNameInput"),
   joinWishlistInput: document.getElementById("joinWishlistInput"),
   joinWishlistCount: document.getElementById("joinWishlistCount"),
@@ -100,6 +104,29 @@ function saveMuted() {
   } catch (error) {
     // Sound still works when storage is unavailable.
   }
+}
+
+function groupLabel(group) {
+  return group === "kid" ? "Kids" : "Adults";
+}
+
+function groupFromPicker(picker) {
+  const checked = picker?.querySelector('input[name]:checked');
+  return checked?.value === "kid" ? "kid" : "adult";
+}
+
+function setPickerGroup(picker, group) {
+  if (!picker) return;
+  const value = group === "kid" ? "kid" : "adult";
+  const input = picker.querySelector(`input[value="${value}"]`);
+  if (input) input.checked = true;
+}
+
+function updateGroupBadge() {
+  if (!els.guestGroupBadge) return;
+  const group = guest?.group === "kid" ? "kid" : "adult";
+  els.guestGroupBadge.textContent = groupLabel(group);
+  els.guestGroupBadge.classList.toggle("group-badge--kid", group === "kid");
 }
 
 /* ---------------------------------- API ---------------------------------- */
@@ -182,6 +209,7 @@ function showCheckin(message = "", options = {}) {
   if (options.clear !== false) {
     els.guestNameInput.value = "";
     joinName = "";
+    setPickerGroup(els.checkinGroupPicker, "adult");
   }
   setCheckinStatus(message);
   setView("checkin");
@@ -209,6 +237,7 @@ function enterPlay(nextGuest) {
   guest = nextGuest;
   currentResult = null;
   els.guestNameLabel.textContent = guest.name;
+  updateGroupBadge();
   renderWheel(guest.wheelCount);
   updatePlayUI();
   setView("play");
@@ -219,7 +248,7 @@ function updateDone() {
   const wishlist = guest?.drawnWishlist || currentResult?.winnerWishlist || "";
   els.doneName.textContent = name;
   setResultNameSize(els.doneName, name);
-  els.doneMeta.textContent = `Your Secret Santa match${
+  els.doneMeta.textContent = `${groupLabel(guest?.group)} draw · Your Secret Santa match${
     publicSettings?.round ? ` for round ${publicSettings.round}` : ""
   }.`;
   els.doneWishlist.textContent = wishlist || "No wishlist yet — surprise them!";
@@ -268,6 +297,9 @@ function updatePlayUI() {
   if (!guest) return;
 
   els.guestNameLabel.textContent = guest.name;
+  updateGroupBadge();
+  els.mergeNotice.textContent = guest.mergeMessage || "";
+  els.mergeNotice.hidden = !guest.mergeMessage;
   els.spinButton.classList.remove("is-spinning");
   document.body.classList.remove("is-spinning");
 
@@ -327,7 +359,10 @@ async function handleCheckin(event) {
   try {
     const data = await api("/api/guest/check-in", {
       method: "POST",
-      body: JSON.stringify({ name }),
+      body: JSON.stringify({
+        name,
+        group: groupFromPicker(els.checkinGroupPicker),
+      }),
     });
     if (data.settings) applyPublicSettings(data.settings);
     setCheckinBusy(false);
@@ -343,6 +378,10 @@ async function handleCheckin(event) {
     if (error.code === "not_found") {
       joinName = name;
       setCheckinStatus(error.message, "error");
+    } else if (error.code === "wrong_group") {
+      if (error.data?.group) setPickerGroup(els.checkinGroupPicker, error.data.group);
+      setCheckinStatus(error.message, "error");
+      els.guestNameInput.focus();
     } else if (error.code === "pending") {
       setCheckinStatus(error.message, "error");
     } else if (error.code === "check_in_closed") {
@@ -378,6 +417,7 @@ function showGuestToast(message) {
 function openJoinDialog(prefill = "") {
   els.joinNameInput.value = prefill || "";
   els.joinWishlistInput.value = "";
+  setPickerGroup(els.joinGroupPicker, groupFromPicker(els.checkinGroupPicker));
   updateWishlistCount(els.joinWishlistInput, els.joinWishlistCount);
   setDialogStatus(els.joinStatus, "");
   els.joinSubmitButton.disabled = false;
@@ -404,6 +444,7 @@ async function handleJoinSubmit(event) {
       method: "POST",
       body: JSON.stringify({
         name,
+        group: groupFromPicker(els.joinGroupPicker),
         wishlist: els.joinWishlistInput.value,
       }),
     });

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#06140f">
   <meta name="robots" content="noindex, nofollow">
   <title>Host Console · The Christmas Spin</title>
@@ -93,6 +93,11 @@
       </header>
 
       <div class="admin-toast" id="adminToast" role="status" hidden></div>
+
+      <div class="group-merge-banner" id="groupMergeBanner" role="status" hidden>
+        <strong>Adults and Kids are drawing together</strong>
+        <p id="groupMergeText"></p>
+      </div>
 
       <main class="admin-panels">
         <section class="admin-panel" id="panel-overview" data-panel="overview">
@@ -204,6 +209,7 @@
                 <span class="progress-fill" id="progressFill"></span>
               </div>
               <p class="progress-copy" id="progressCopy">No names have been drawn yet.</p>
+              <div class="group-balance" id="groupBalance"></div>
               <div class="mini-draws" id="overviewDraws"></div>
             </section>
 
@@ -253,6 +259,17 @@
                 </div>
               </header>
               <form class="admin-form" id="addGuestForm">
+                <fieldset class="group-picker group-picker--dark" id="addGuestGroupPicker">
+                  <legend class="group-picker__legend">Add these guests as</legend>
+                  <label class="group-picker__option">
+                    <input type="radio" name="addGuestGroup" value="adult" checked>
+                    <span>Adults</span>
+                  </label>
+                  <label class="group-picker__option">
+                    <input type="radio" name="addGuestGroup" value="kid">
+                    <span>Kids</span>
+                  </label>
+                </fieldset>
                 <label class="sr-only" for="guestNamesInput">Guest names, one per line</label>
                 <textarea id="guestNamesInput" rows="6" maxlength="8000" placeholder="Holly Nichols&#10;Klaus Weber&#10;Noel Martin" required></textarea>
                 <div class="form-row">
@@ -286,6 +303,11 @@
                 <input id="guestSearch" type="search" placeholder="Search names…" autocomplete="off">
               </label>
             </header>
+            <div class="guest-filters" id="guestFilters" role="group" aria-label="Filter guests by group">
+              <button class="filter-chip is-active" type="button" data-group-filter="all" aria-pressed="true">All <span id="filterCountAll">0</span></button>
+              <button class="filter-chip" type="button" data-group-filter="adult" aria-pressed="false">Adults <span id="filterCountAdult">0</span></button>
+              <button class="filter-chip" type="button" data-group-filter="kid" aria-pressed="false">Kids <span id="filterCountKid">0</span></button>
+            </div>
             <div class="guest-table" id="guestList" aria-live="polite"></div>
           </section>
         </section>
@@ -477,6 +499,17 @@
     <form class="admin-form" id="renameForm">
       <label class="admin-label" for="renameInput">Guest name</label>
       <input id="renameInput" type="text" maxlength="60" required>
+      <fieldset class="group-picker group-picker--dark" id="renameGroupPicker">
+        <legend class="group-picker__legend">Drawing group</legend>
+        <label class="group-picker__option">
+          <input type="radio" name="renameGroup" value="adult">
+          <span>Adults</span>
+        </label>
+        <label class="group-picker__option">
+          <input type="radio" name="renameGroup" value="kid">
+          <span>Kids</span>
+        </label>
+      </fieldset>
       <label class="admin-label" for="renameWishlistInput">Wishlist <span class="form-optional">optional</span></label>
       <textarea id="renameWishlistInput" rows="3" maxlength="500" placeholder="A book, cozy socks, anything chocolate…"></textarea>
       <p class="form-hint" id="renameWishlistCount">0 / 500</p>

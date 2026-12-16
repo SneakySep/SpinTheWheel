@@ -1,6 +1,6 @@
 # The Christmas Spin
 
-A serverless Secret Santa party wheel. Guests check in with the name the host approved, spin once, and privately learn who their gift goes to. Names never appear on the wheel, nobody can draw themselves, and every recipient is drawn only once.
+A serverless Secret Santa party wheel. Guests check in with the name the host approved, choose whether they are an **Adult** or a **Kid**, spin once, and privately learn who their gift goes to. Names never appear on the wheel, nobody can draw themselves, and every recipient is drawn only once. Adults normally draw adults and kids draw kids; the round falls back to one combined pool when a group is too small for a fair same-group draw.
 
 The site runs on **Vercel**; party state lives in **Supabase Postgres**. There is no local server or offline mode.
 
@@ -111,32 +111,36 @@ vercel dev
 ## Party setup
 
 1. Open `/admin` and sign in.
-2. Either paste the guest list on **Guests**, or skip it and let guests request a place themselves.
+2. Either paste the guest list on **Guests** (pick **Adults** or **Kids** first, then add a batch), or skip it and let guests request a place themselves.
 3. Open **check-in** from the Overview panel. You can open it with zero guests when self-registration is on.
 4. Share the join QR/link, or put `/stage` on a projector.
-5. Guests check in on their own phones or pass one shared tablet.
+5. Guests check in on their own phones or pass one shared tablet, choosing **Adults** or **Kids** before they enter their name.
 
-**Self-registration is on by default.** Guests choose **Not on the list? Request to join**, enter their name and an optional wishlist, and wait for approval. Approve or reject requests from **Guests → Join requests**.
+**Self-registration is on by default.** Guests choose **Not on the list? Request to join**, pick their group, enter their name and an optional wishlist, and wait for approval. Approve or reject requests from **Guests → Join requests**. The host's saved group wins: if a guest checks in under the wrong group, the app asks them to switch to the one set in the console.
+
+**Changing someone's group** is done with **Edit** on their guest row. Moving a guest re-deals only unrevealed matches, so already revealed results never change.
 
 ## Guest flow
 
-1. Enter your name. Unknown names are rejected until the host adds or approves them.
-2. Not on the list? Request to join with an optional wishlist.
+1. Choose **Adults** or **Kids**, then enter your name. Unknown names are rejected until the host adds or approves them.
+2. Not on the list? Request to join with your group and an optional wishlist.
 3. The wheel shows only numbered slices, never names.
-4. Press **Spin**. The result dialog privately names the person this guest gives a gift to, plus that person's wishlist.
+4. Press **Spin**. The result dialog privately names the person this guest gives a gift to, plus that person's wishlist. In a separated round the wheel only contains people from the guest's own group; in a combined round it contains everyone still eligible.
 5. Use **Wishlist** on the play screen, or **Edit wishlist** on the done screen, to update your own wishlist any time.
 6. **Next guest** clears the session for a shared tablet. The result stays saved.
 
-If the host locks check-in, new names are refused, but guests who already checked in can still finish. A locked wheel pauses spinning and explains why.
+If the host locks check-in, new names are refused, but guests who already checked in can still finish. A locked wheel pauses spinning and explains why. When an adult/kid group is too small for a fair same-group draw, the guest page shows a notice and the round continues as one combined pool.
 
 Wishlists are optional and capped at 500 characters. They are visible only to the guest, the host, and the Secret Santa who draws that guest after the draw — never on stage or in the public API.
 
 ## Host console
 
-- **Overview** — live counts, join QR/link, check-in and wheel locks, self-registration, stage reveal, progress, pending requests.
-- **Guests** — add names, search, read requested wishlists, approve/reject, edit a name and wishlist, remove, reset one draw.
-- **Draws** — current pairs, safe test draw, undo last, new round, CSV/JSON export, backup restore, past rounds.
+- **Overview** — live counts, Adults/Kids balance, combined-round warning, join QR/link, check-in and wheel locks, self-registration, stage reveal, progress, pending requests.
+- **Guests** — add Adults and Kids in batches, filter by group, search, read requested wishlists, approve/reject, edit a name, group and wishlist, remove, reset one draw.
+- **Draws** — current pairs with group badges, safe test draw, undo last, new round, CSV/JSON export, backup restore, past rounds.
 - **Settings** — title, welcome line, guest limit, self-registration, stage privacy, reset event.
+
+CSV exports include each guest's group and each draw's spinner/recipient groups.
 
 The console signs out after 30 minutes idle; the server-side admin session expires after 2 hours.
 
@@ -146,9 +150,18 @@ The console signs out after 30 minutes idle; the server-side admin session expir
 - Each recipient is drawn once.
 - Nobody can draw themselves.
 - Hidden matches are dealt as a random derangement and stay server-side.
-- Adding/removing someone re-deals only unrevealed matches. Revealed results never change.
+- **Separated rounds:** every draw stays inside one group, but only when each group has the same number of remaining spinners and recipients. Adults draw adults and kids draw kids.
+- **Combined rounds:** if a group has one person, has run out of eligible recipients, or late arrivals unbalance the counts, the rest of the round becomes one combined pool. The host console and stage show a clear warning, and the same no-self / one-prize-per-person rules still apply.
+- Existing guests and join requests without a group migrate to **Adults**; the data schema version does not change.
+- Adding/removing someone, approving a request, changing a group, or resetting a draw re-deals only unrevealed matches. Revealed results never change.
 - **Undo last** reverses only the latest revealed draw.
 - **New round** archives the round, saves a backup, and deals fresh hidden matches.
+
+The draw engine, group check-in, join/add groups and re-deal rules have Node tests:
+
+```bash
+npm test
+```
 
 ## Stage and music
 
@@ -156,7 +169,11 @@ The console signs out after 30 minutes idle; the server-side admin session expir
 
 **Reveal on stage** is off by default; while off, only “A name is sealed” is shown and the giver/recipient are absent from the public stage API.
 
-Both the guest page and the stage have a **music-note toggle** for a synthesized, looping **Jingle Bells** music box. It is off by default, remembered per device, separate from the wheel sound effects, and pauses when the tab is hidden. For a party, use the stage as the single room audio source.
+Both the guest page and the stage have a **music-note toggle** for a synthesized, looping **Jingle Bells** music box. It is off by default, remembered per device, and separate from the wheel sound effects. On mobile the engine starts inside the tap, asks iOS for a `playback` audio session, and keeps a resumed-on-gesture listener alive so audio recovers after the lock screen, a phone call, or switching apps. For a party, use the stage as the single room audio source.
+
+## Phones, tablets and PCs
+
+Guest, host and stage screens are responsive from small phones through projectors. The layout uses dynamic viewport units, safe-area padding for notches and home indicators, 44px+ touch targets, and 16px form fields at coarse pointers so iOS does not zoom the page when a field is focused. Dialogs scroll inside short screens instead of overflowing. All three screens share the same API and work in portrait or landscape.
 
 ## Data and backups
 
@@ -185,12 +202,14 @@ The live party is one JSONB row in `public.party_state` (default id `default`). 
 ```
 api/index.mjs           single Vercel Function entry point
 lib/vercel-handler.mjs   request queue, compare-and-swap commit, response capture
-lib/app.mjs              API routes and game logic
-lib/draw.mjs             hidden no-self derangement
-lib/store.mjs            state defaults, normalization, wishlists
+lib/app.mjs              API routes, group-aware game logic
+lib/draw.mjs             hidden no-self draw, group matching and fallback
+lib/store.mjs            state defaults, migration, normalization, wishlists
 lib/store-supabase.mjs   PostgREST adapter and compare-and-swap commit
 public/                  guest, admin and stage static site
 scripts/check.mjs        syntax checks
+scripts/test-draw.mjs    draw engine and migration tests
+scripts/test-app.mjs     API group, spin and re-deal tests
 scripts/build.mjs        copies public/ to dist/ for Vercel
 vercel.json              static output, clean URLs, headers, function config
 .env.example             required environment variables

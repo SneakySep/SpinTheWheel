@@ -11,7 +11,19 @@
   const BEAT_SECONDS = 60 / BPM;
   const LOOP_BEATS = 32;
   const LOOP_SECONDS = LOOP_BEATS * BEAT_SECONDS;
-  const MUSIC_VOLUME = 0.18;
+  const MUSIC_VOLUME = 0.62;
+
+  function configureAudioSession() {
+    // iOS Safari can honour the silent switch for Web Audio. Asking for a
+    // playback session keeps the music audible, and is harmlessly ignored
+    // everywhere else.
+    try {
+      const session = navigator.audioSession;
+      if (session && session.type !== "playback") session.type = "playback";
+    } catch (error) {
+      // Older browsers do not expose the audio session API.
+    }
+  }
 
   // [beat, MIDI note, length in beats]
   const MELODY = [
@@ -62,8 +74,10 @@
     const state = {
       enabled: readPreference(storageKey),
       running: false,
+      starting: false,
       ctx: null,
       bus: null,
+      compressor: null,
       noiseBuffer: null,
       timer: 0,
       generation: 0,
@@ -84,6 +98,25 @@
         }
         state.ctx = ctx;
         state.noiseBuffer = buffer;
+        ctx.addEventListener("statechange", () => {
+          if (ctx.state === "closed") {
+            state.running = false;
+            state.bus = null;
+            state.compressor = null;
+            state.ctx = null;
+            updateUI();
+            return;
+          }
+          if (ctx.state === "running") {
+            configureAudioSession();
+            return;
+          }
+          // A phone call or another app can suspend the context. Try to bring
+          // it back; if the browser insists on a gesture, the next tap will.
+          if (state.running && !document.hidden) {
+            ctx.resume().catch(() => {});
+          }
+        });
         return true;
       } catch (error) {
         state.ctx = null;
@@ -96,8 +129,8 @@
       const frequency = midiToFrequency(midi);
       const length = Math.min(1.55, Math.max(0.45, duration * 1.35));
       const voices = [
-        ["sine", 1, 0.115],
-        ["triangle", 2, 0.026],
+        ["sine", 1, 0.16],
+        ["triangle", 2, 0.034],
       ];
 
       for (const [type, multiple, peak] of voices) {
@@ -129,8 +162,8 @@
         filter.frequency.value = 720;
         filter.Q.value = 0.4;
         gain.gain.setValueAtTime(0.0001, when);
-        gain.gain.linearRampToValueAtTime(0.016, when + 0.35);
-        gain.gain.setValueAtTime(0.016, when + Math.max(0.4, length - 0.5));
+        gain.gain.linearRampToValueAtTime(0.022, when + 0.35);
+        gain.gain.setValueAtTime(0.022, when + Math.max(0.4, length - 0.5));
         gain.gain.linearRampToValueAtTime(0.0001, when + length);
         oscillator.connect(filter);
         filter.connect(gain);
@@ -151,7 +184,7 @@
       filter.frequency.value = 4200;
       filter.Q.value = 0.8;
       gain.gain.setValueAtTime(0.0001, when);
-      gain.gain.exponentialRampToValueAtTime(0.018, when + 0.005);
+      gain.gain.exponentialRampToValueAtTime(0.02, when + 0.005);
       gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.09);
       source.connect(filter);
       filter.connect(gain);
@@ -177,14 +210,21 @@
       const delay = Math.max(0, (nextStart - state.ctx.currentTime - 0.65) * 1000);
       state.timer = window.setTimeout(() => {
         if (!state.running || generation !== state.generation || state.bus !== bus) return;
+        if (state.ctx.state !== "running") {
+          // The phone interrupted audio (a call, the lock screen, another app).
+          // Wait for the context to come back instead of queueing loops into
+          // the frozen timeline.
+          queueNext(loopStart, bus, generation);
+          return;
+        }
         const safeStart = Math.max(nextStart, state.ctx.currentTime + 0.1);
         scheduleLoop(safeStart, bus);
         queueNext(safeStart, bus, generation);
-      }, delay);
+      }, state.ctx.state === "running" ? delay : 900);
     }
 
-    function start() {
-      if (state.running) return;
+    async function start() {
+      if (state.running || state.starting) return;
       if (!ensureContext()) {
         state.enabled = false;
         writePreference(storageKey, false);
@@ -193,21 +233,52 @@
       }
 
       const ctx = state.ctx;
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      state.starting = true;
+      configureAudioSession();
 
-      const bus = ctx.createGain();
-      const now = ctx.currentTime;
-      bus.gain.setValueAtTime(0.0001, now);
-      bus.gain.linearRampToValueAtTime(MUSIC_VOLUME, now + 1.4);
-      bus.connect(ctx.destination);
+      try {
+        // iOS only unlocks audio when resume() is called from a real gesture.
+        if (ctx.state !== "running") {
+          try {
+            await ctx.resume();
+          } catch (error) {
+            // A later pointer/key gesture will try again.
+          }
+        }
 
-      state.bus = bus;
-      state.running = true;
-      state.generation += 1;
-      const startAt = now + 0.2;
-      scheduleLoop(startAt, bus);
-      queueNext(startAt, bus, state.generation);
-      updateUI();
+        if (state.ctx !== ctx || ctx.state === "closed") return;
+        if (ctx.state !== "running") {
+          updateUI();
+          return;
+        }
+        if (state.running) return;
+
+        const bus = ctx.createGain();
+        const compressor = ctx.createDynamicsCompressor();
+        compressor.threshold.value = -14;
+        compressor.knee.value = 20;
+        compressor.ratio.value = 3;
+        compressor.attack.value = 0.004;
+        compressor.release.value = 0.25;
+
+        const now = ctx.currentTime;
+        bus.gain.setValueAtTime(0.0001, now);
+        bus.gain.linearRampToValueAtTime(MUSIC_VOLUME, now + 1.4);
+        bus.connect(compressor);
+        compressor.connect(ctx.destination);
+
+        state.bus = bus;
+        state.compressor = compressor;
+        state.running = true;
+        state.generation += 1;
+        const startAt = now + 0.2;
+        scheduleLoop(startAt, bus);
+        queueNext(startAt, bus, state.generation);
+        updateUI();
+      } finally {
+        state.starting = false;
+        updateUI();
+      }
     }
 
     function stop() {
@@ -221,7 +292,9 @@
       state.timer = 0;
 
       const bus = state.bus;
+      const compressor = state.compressor;
       state.bus = null;
+      state.compressor = null;
       if (bus && state.ctx) {
         const now = state.ctx.currentTime;
         if (typeof bus.gain.cancelAndHoldAtTime === "function") {
@@ -233,6 +306,7 @@
         window.setTimeout(() => {
           try {
             bus.disconnect();
+            if (compressor) compressor.disconnect();
           } catch (error) {
             // The bus is already gone.
           }
@@ -255,13 +329,14 @@
     }
 
     button.addEventListener("click", () => {
+      configureAudioSession();
       if (!state.enabled) {
         state.enabled = true;
         writePreference(storageKey, true);
         start();
-      } else if (!state.running) {
+      } else if (!state.running && !state.starting) {
         start();
-      } else {
+      } else if (state.running) {
         state.enabled = false;
         writePreference(storageKey, false);
         stop();
@@ -270,27 +345,27 @@
     });
 
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        if (state.running) stop();
-      } else if (state.enabled && !state.running && state.ctx) {
+      if (!document.hidden && state.enabled && !state.running && !state.starting) {
         start();
       }
     });
 
-    // A saved "on" preference cannot autoplay on load. Start on the next real
-    // interaction (check-in, fullscreen, a tap anywhere) instead of silently
-    // doing nothing. A click on the music button is handled by its own click.
-    if (state.enabled) {
-      const kick = (event) => {
-        const target = event.target;
-        if (target instanceof Element && target.closest("[data-music-toggle]")) return;
-        document.removeEventListener("pointerdown", kick, true);
-        document.removeEventListener("keydown", kick, true);
-        if (state.enabled && !state.running) start();
-      };
-      document.addEventListener("pointerdown", kick, true);
-      document.addEventListener("keydown", kick, true);
+    // Keep listening for a gesture for the whole visit. Mobile browsers can
+    // suspend audio at any time (a call, the lock screen, switching apps), and
+    // they only allow resume() from inside a fresh user gesture.
+    function nudgeAudio(event) {
+      configureAudioSession();
+      const target = event.target;
+      if (target instanceof Element && target.closest("[data-music-toggle]")) return;
+      if (state.enabled && !state.running && !state.starting) {
+        start();
+      } else if (state.running && state.ctx && state.ctx.state === "suspended") {
+        state.ctx.resume().catch(() => {});
+      }
     }
+
+    document.addEventListener("pointerdown", nudgeAudio, true);
+    document.addEventListener("keydown", nudgeAudio, true);
 
     updateUI();
     return state;
